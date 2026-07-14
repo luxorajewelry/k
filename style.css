@@ -1,0 +1,453 @@
+document.addEventListener("DOMContentLoaded", function () {
+
+  /* MENU GARIS TIGA */
+  const menuBtn = document.getElementById("menuBtn");
+  const nav = document.getElementById("nav");
+
+  if (menuBtn && nav) {
+    menuBtn.addEventListener("click", function () {
+      nav.classList.toggle("open");
+    });
+  }
+
+  /* TAMBAH MENU KERANJANG */
+  const navList = document.querySelector("#nav ul");
+
+  if (navList && !document.querySelector(".cart-link")) {
+    const cartNav = document.createElement("li");
+
+    cartNav.innerHTML =
+      '<a class="cart-link" href="keranjang.html">Keranjang (<span id="cartCount">0</span>)</a>';
+
+    navList.appendChild(cartNav);
+  }
+
+  /* FUNGSI KERANJANG */
+  function getCart() {
+    return JSON.parse(localStorage.getItem("luxoraCart")) || [];
+  }
+
+  function saveCart(cart) {
+    localStorage.setItem("luxoraCart", JSON.stringify(cart));
+    updateCartCount();
+  }
+
+  function formatRupiah(number) {
+    return "Rp" + Number(number).toLocaleString("id-ID");
+  }
+
+  function updateCartCount() {
+    const cart = getCart();
+
+    const total = cart.reduce(function (jumlah, item) {
+      return jumlah + item.quantity;
+    }, 0);
+
+    const cartCount = document.getElementById("cartCount");
+
+    if (cartCount) {
+      cartCount.textContent = total;
+    }
+  }
+
+  /* FILTER GOLD DAN SILVER */
+  const filterButtons = document.querySelectorAll(".filter");
+  const productCards = document.querySelectorAll(".product-grid .card");
+
+  filterButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+
+      filterButtons.forEach(function (btn) {
+        btn.classList.remove("active-filter");
+      });
+
+      button.classList.add("active-filter");
+
+      const filter = button.dataset.filter;
+
+      productCards.forEach(function (card) {
+        const typeElement = card.querySelector(".product-type");
+        const type = typeElement ? typeElement.textContent : "";
+
+        if (filter === "All" || type.includes(filter)) {
+          card.classList.remove("hidden");
+        } else {
+          card.classList.add("hidden");
+        }
+      });
+    });
+  });
+
+  /* TAMBAH TOMBOL BELI SECARA OTOMATIS */
+  const allProductCards = document.querySelectorAll(".card");
+
+  allProductCards.forEach(function (card) {
+    const cardBody = card.querySelector(".card-body");
+    const nameElement = card.querySelector("h3");
+    const priceElement = card.querySelector("strong");
+    const imageElement = card.querySelector("img");
+
+    if (
+      cardBody &&
+      nameElement &&
+      priceElement &&
+      imageElement &&
+      !card.querySelector(".add-cart")
+    ) {
+      const addButton = document.createElement("button");
+
+      addButton.className = "add-cart";
+      addButton.textContent = "Tambah ke Keranjang";
+
+      addButton.addEventListener("click", function () {
+        const name = nameElement.textContent.trim();
+        const price = Number(priceElement.textContent.replace(/\D/g, ""));
+        const image = imageElement.getAttribute("src");
+
+        const cart = getCart();
+
+        const existingItem = cart.find(function (item) {
+          return item.name === name;
+        });
+
+        if (existingItem) {
+          existingItem.quantity += 1;
+        } else {
+          cart.push({
+            name: name,
+            price: price,
+            image: image,
+            quantity: 1
+          });
+        }
+
+        saveCart(cart);
+
+        addButton.textContent = "Berhasil Ditambahkan ✓";
+
+        setTimeout(function () {
+          addButton.textContent = "Tambah ke Keranjang";
+        }, 1200);
+      });
+
+      cardBody.appendChild(addButton);
+    }
+  });
+
+  /* MENAMPILKAN ISI KERANJANG */
+  const cartItems = document.getElementById("cartItems");
+  const cartTotal = document.getElementById("cartTotal");
+
+  function renderCart() {
+    if (!cartItems || !cartTotal) {
+      return;
+    }
+
+    const cart = getCart();
+
+    if (cart.length === 0) {
+      cartItems.innerHTML = `
+        <div class="empty-cart">
+          <h2>Keranjang masih kosong</h2>
+          <p>Tambahkan produk terlebih dahulu.</p>
+          <a class="btn" href="produk.html">Lihat Produk</a>
+        </div>
+      `;
+
+      cartTotal.textContent = "Rp0";
+      return;
+    }
+
+    cartItems.innerHTML = "";
+
+    cart.forEach(function (item, index) {
+      const cartItem = document.createElement("article");
+      cartItem.className = "cart-item";
+
+      cartItem.innerHTML = `
+        <img src="${item.image}" alt="${item.name}">
+
+        <div class="cart-info">
+          <h3>${item.name}</h3>
+          <p>${formatRupiah(item.price)}</p>
+
+          <div class="quantity-control">
+            <button class="minus-button">−</button>
+            <span>${item.quantity}</span>
+            <button class="plus-button">+</button>
+          </div>
+        </div>
+
+        <div class="cart-item-right">
+          <strong>${formatRupiah(item.price * item.quantity)}</strong>
+          <button class="remove-cart">Hapus</button>
+        </div>
+      `;
+
+      cartItem
+        .querySelector(".minus-button")
+        .addEventListener("click", function () {
+          changeQuantity(index, -1);
+        });
+
+      cartItem
+        .querySelector(".plus-button")
+        .addEventListener("click", function () {
+          changeQuantity(index, 1);
+        });
+
+      cartItem
+        .querySelector(".remove-cart")
+        .addEventListener("click", function () {
+          removeItem(index);
+        });
+
+      cartItems.appendChild(cartItem);
+    });
+
+    const totalPrice = cart.reduce(function (total, item) {
+      return total + item.price * item.quantity;
+    }, 0);
+
+    cartTotal.textContent = formatRupiah(totalPrice);
+  }
+
+  function changeQuantity(index, amount) {
+    const cart = getCart();
+
+    cart[index].quantity += amount;
+
+    if (cart[index].quantity <= 0) {
+      cart.splice(index, 1);
+    }
+
+    saveCart(cart);
+    renderCart();
+  }
+
+  function removeItem(index) {
+    const cart = getCart();
+
+    cart.splice(index, 1);
+
+    saveCart(cart);
+    renderCart();
+  }
+
+  /* CHECKOUT WHATSAPP */
+  const checkoutButton = document.getElementById("checkoutButton");
+
+  if (checkoutButton) {
+    checkoutButton.addEventListener("click", function () {
+      const cart = getCart();
+
+      if (cart.length === 0) {
+        alert("Keranjang masih kosong.");
+        return;
+      }
+
+      let message = "Halo Luxora, saya ingin memesan:\n\n";
+      let total = 0;
+
+      cart.forEach(function (item) {
+        const subtotal = item.price * item.quantity;
+        total += subtotal;
+
+        message +=
+          "- " +
+          item.name +
+          "\n" +
+          "  " +
+          item.quantity +
+          " x " +
+          formatRupiah(item.price) +
+          "\n" +
+          "  Subtotal: " +
+          formatRupiah(subtotal) +
+          "\n\n";
+      });
+
+      message += "Total: " + formatRupiah(total);
+
+      /* GANTI DENGAN NOMOR WHATSAPP KAMU */
+      const whatsappNumber = "6281234567890";
+
+      const whatsappURL =
+        "https://wa.me/" +
+        whatsappNumber +
+        "?text=" +
+        encodeURIComponent(message);
+
+      window.open(whatsappURL, "_blank");
+    });
+  }
+
+  /* PROMO */
+  window.copyPromo = function () {
+    navigator.clipboard.writeText("LUXORA20");
+
+    const copyText = document.getElementById("copyText");
+
+    if (copyText) {
+      copyText.textContent = "Promo berhasil dicopy ♡";
+    }
+  };
+
+  /* FORM KONTAK */
+  const contactForm = document.getElementById("contactForm");
+
+  if (contactForm) {
+    contactForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const name = document.getElementById("name").value;
+      const formMessage = document.getElementById("formMessage");
+
+      if (formMessage) {
+        formMessage.textContent =
+          "Thank you, " + name + "! Pesan kamu sudah diterima ♡";
+      }
+
+      contactForm.reset();
+    });
+  }
+
+  updateCartCount();
+  renderCart();
+});
+
+.add-cart{
+    width:100%;
+    margin-top:18px;
+    padding:12px;
+    border:1px solid var(--rose);
+    background:var(--rose);
+    color:white;
+    font:600 12px "DM Sans";
+    cursor:pointer;
+}
+
+.add-cart:hover{
+    background:var(--ink);
+    border-color:var(--ink);
+}
+
+.cart-section{
+    max-width:1000px;
+}
+
+.cart-items{
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+}
+
+.cart-item{
+    display:grid;
+    grid-template-columns:140px 1fr auto;
+    align-items:center;
+    gap:25px;
+    padding:20px;
+    background:white;
+    border:1px solid var(--line);
+}
+
+.cart-item img{
+    width:140px;
+    height:140px;
+    object-fit:cover;
+}
+
+.cart-info h3{
+    font:600 25px "Playfair Display";
+}
+
+.cart-info p{
+    color:var(--rose);
+}
+
+.quantity-control{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-top:15px;
+}
+
+.quantity-control button{
+    width:34px;
+    height:34px;
+    border:1px solid var(--line);
+    background:white;
+    cursor:pointer;
+    font-size:18px;
+}
+
+.cart-item-right{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:15px;
+}
+
+.cart-item-right strong{
+    color:var(--rose);
+}
+
+.remove-cart{
+    border:0;
+    background:none;
+    color:var(--muted);
+    cursor:pointer;
+    text-decoration:underline;
+}
+
+.cart-summary{
+    margin-top:35px;
+    padding:30px;
+    background:white;
+    border:1px solid var(--line);
+    text-align:right;
+}
+
+.cart-summary strong{
+    display:block;
+    margin:5px 0 20px;
+    color:var(--rose);
+    font-size:28px;
+}
+
+.empty-cart{
+    padding:60px 20px;
+    background:white;
+    border:1px solid var(--line);
+    text-align:center;
+}
+
+.empty-cart h2{
+    font:600 34px "Playfair Display";
+}
+
+.empty-cart p{
+    margin:10px 0 25px;
+    color:var(--muted);
+}
+
+@media(max-width:800px){
+    .cart-item{
+        grid-template-columns:90px 1fr;
+    }
+
+    .cart-item img{
+        width:90px;
+        height:90px;
+    }
+
+    .cart-item-right{
+        grid-column:1 / -1;
+        align-items:flex-start;
+    }
+
+    .cart-summary{
+        text-align:center;
+    }
+}

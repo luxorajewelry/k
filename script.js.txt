@@ -1,0 +1,60 @@
+const menuBtn = document.getElementById("menuBtn");
+const nav = document.getElementById("nav");
+
+if (menuBtn && nav) {
+  menuBtn.addEventListener("click", function () {
+    nav.classList.toggle("open");
+  });
+}
+
+function copyPromo() {
+  navigator.clipboard.writeText("LUXORA20");
+
+  const copyText = document.getElementById("copyText");
+
+  if (copyText) {
+    copyText.textContent = "Promo berhasil dicopy ♡";
+  }
+}
+
+const form = document.getElementById("contactForm");
+
+if (form) {
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    const name = document.getElementById("name").value;
+    const formMessage = document.getElementById("formMessage");
+
+    formMessage.textContent =
+      "Thank you, " + name + "! Pesan kamu sudah diterima ♡";
+
+    form.reset();
+  });
+}
+
+const filterButtons = document.querySelectorAll(".filter");
+const productCards = document.querySelectorAll(".product-grid .card");
+
+filterButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    filterButtons.forEach(function (btn) {
+      btn.classList.remove("active-filter");
+    });
+
+    button.classList.add("active-filter");
+
+    const filter = button.dataset.filter;
+
+    productCards.forEach(function (card) {
+      const productType = card.querySelector(".product-type");
+      const type = productType ? productType.textContent : "";
+
+      if (filter === "All" || type.includes(filter)) {
+        card.classList.remove("hidden");
+      } else {
+        card.classList.add("hidden");
+      }
+    });
+  });
+});
